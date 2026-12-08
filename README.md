@@ -1,18 +1,18 @@
-# 📊 Painel de Atendimentos
+# Painel de Atendimentos
 
 ![Testes](https://github.com/Isaac-Andrade07/painel-atendimentos/actions/workflows/testes.yml/badge.svg)
 
 Aplicação web para gestão de atendimentos de campo: agendamento, acompanhamento de **SLA**, distribuição entre **equipes** e indicadores de desempenho do mês.
 
-🔗 **Acesse online:** https://isaac-andrade07.github.io/painel-atendimentos/
+**Acesse online:** https://isaac-andrade07.github.io/painel-atendimentos/
 
 > Para ver o painel com dados, abra o menu **Mais → Carregar dados de exemplo**.
 
-## 💡 O problema
+## O problema
 
 Controlar atendimentos com anotações soltas faz com que agendamentos sejam esquecidos, equipes fiquem sobrecarregadas e prazos estourem sem ninguém perceber. O painel centraliza tudo e mostra, logo na primeira tela, o que precisa de atenção.
 
-## ✨ Funcionalidades
+## Funcionalidades
 
 **Dashboard**
 - Indicadores do mês com comparação ao mês anterior: recebidos, em aberto, taxa de conclusão, % concluído dentro do SLA e tempo médio de conclusão
@@ -43,7 +43,7 @@ Controlar atendimentos com anotações soltas faz com que agendamentos sejam esq
 - Migração automática dos dados da versão 1
 - Atalho de teclado: `N` abre um novo atendimento
 
-## 🛠️ Tecnologias
+## Tecnologias
 
 - **HTML5** (`<dialog>`, Drag and Drop API, acessibilidade com `aria-*`)
 - **CSS3** (variáveis para tema, Grid, Flexbox, `color-mix`, layout responsivo)
@@ -52,7 +52,7 @@ Controlar atendimentos com anotações soltas faz com que agendamentos sejam esq
 - **GitHub Actions** para rodar os testes a cada envio
 - **GitHub Pages** para hospedagem
 
-## 🧱 Arquitetura
+## Arquitetura
 
 O código separa regras de negócio, estado e interface, o que facilita testar e evoluir:
 
@@ -78,7 +78,7 @@ python -m http.server 8000
 # depois acesse http://localhost:8000
 ```
 
-## 🧪 Testes
+## Testes
 
 ```bash
 npm test
@@ -86,7 +86,7 @@ npm test
 
 São 12 testes cobrindo SLA, transições de status, indicadores, capacidade das equipes, validação, filtros, ordenação, paginação e CSV.
 
-## 👤 Autor
+## Autor
 
 **Isaac Raphael Oliveira Andrade**
 Estudante de Análise e Desenvolvimento de Sistemas
