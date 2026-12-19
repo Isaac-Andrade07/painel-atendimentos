@@ -6,7 +6,19 @@ Aplicação web para gestão de atendimentos de campo: agendamento, acompanhamen
 
 **Acesse online:** https://isaac-andrade07.github.io/painel-atendimentos/
 
-> Para ver o painel com dados, abra o menu **Mais → Carregar dados de exemplo**.
+> Para ver o painel com dados, clique em **Dados de exemplo** no menu lateral.
+
+## Telas
+
+![Dashboard no tema claro](capturas/painel.jpg)
+
+| Atendimentos | Quadro |
+| --- | --- |
+| ![Lista de atendimentos](capturas/atendimentos.jpg) | ![Quadro Kanban](capturas/quadro.jpg) |
+
+| Tema escuro | Celular |
+| --- | --- |
+| ![Dashboard no tema escuro](capturas/escuro.jpg) | <img src="capturas/celular.jpg" alt="Dashboard no celular" width="260"> |
 
 ## O problema
 
@@ -16,7 +28,8 @@ Controlar atendimentos com anotações soltas faz com que agendamentos sejam esq
 
 **Dashboard**
 - Indicadores do mês com comparação ao mês anterior: recebidos, em aberto, taxa de conclusão, % concluído dentro do SLA e tempo médio de conclusão
-- Gráfico de atendimentos por dia e gráfico de rosca por status (desenhados em Canvas, sem bibliotecas)
+- Gráfico de área com agendados e concluídos por dia, filtro de período (mês inteiro, 15 ou 7 dias) e valores ao passar o mouse
+- Gráfico de rosca por status (os dois gráficos são desenhados em Canvas, sem bibliotecas)
 - Pontos de atenção automáticos: SLA estourado ou em risco, atendimentos vencidos, atendimentos do dia sem equipe e equipes acima da capacidade
 - Ranking de clientes e ocupação das equipes no dia
 
@@ -36,16 +49,21 @@ Controlar atendimentos com anotações soltas faz com que agendamentos sejam esq
 - Cadastro de equipes com capacidade diária
 - Ocupação do dia e atendimentos em aberto por equipe
 
+**Interface**
+- Menu lateral com contador de atendimentos em aberto, que pode ser recolhido (no celular vira um menu deslizante)
+- Busca rápida na barra superior
+- Tema claro e escuro, salvos no navegador
+- Layout responsivo para computador, tablet e celular
+
 **Outros**
-- Tema claro e escuro
 - Exportação do mês em CSV (abre direto no Excel)
 - Backup e restauração em JSON
 - Migração automática dos dados da versão 1
-- Atalho de teclado: `N` abre um novo atendimento
+- Atalhos de teclado: `N` abre um novo atendimento e `/` vai para a busca
 
 ## Tecnologias
 
-- **HTML5** (`<dialog>`, Drag and Drop API, acessibilidade com `aria-*`)
+- **HTML5** (`<dialog>`, Drag and Drop API, ícones SVG, acessibilidade com `aria-*`)
 - **CSS3** (variáveis para tema, Grid, Flexbox, `color-mix`, layout responsivo)
 - **JavaScript (ES Modules)**, sem frameworks: Canvas API, localStorage, hash routing
 - **Node.js test runner** para testes automatizados
@@ -57,17 +75,17 @@ Controlar atendimentos com anotações soltas faz com que agendamentos sejam esq
 O código separa regras de negócio, estado e interface, o que facilita testar e evoluir:
 
 ```
-index.html            → estrutura das telas e modais
-css/style.css         → visual, tema claro/escuro e responsividade
-js/regras.js          → regras puras: SLA, status, indicadores, validação, filtros (testáveis)
-js/store.js           → estado, persistência, histórico, importação/exportação
-js/graficos.js        → gráficos em Canvas
-js/ui.js              → funções que montam o HTML de cada tela
-js/app.js             → ponto de entrada: rotas e eventos
-tests/regras.test.js  → testes automatizados das regras
+index.html → estrutura das telas, menu lateral e modais
+css/style.css → visual, tema claro/escuro e responsividade
+js/regras.js → regras puras: SLA, status, indicadores, validação, filtros (testáveis)
+js/store.js → estado, persistência, histórico, importação/exportação
+js/graficos.js → gráficos em Canvas (área e rosca)
+js/ui.js → funções que montam o HTML de cada tela
+js/app.js → ponto de entrada: rotas, menu, busca e eventos
+tests/regras.test.js → testes automatizados das regras
 ```
 
-## ▶️ Como rodar localmente
+## Como rodar localmente
 
 Por usar ES Modules, o projeto precisa ser aberto por um servidor local (abrir o `index.html` direto não funciona):
 
