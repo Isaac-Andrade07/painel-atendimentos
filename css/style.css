@@ -149,21 +149,41 @@ main > section { display: flex; flex-direction: column; gap: 20px; animation: en
 }
 
 .marca {
-  display: flex; align-items: center; gap: 10px;
-  padding: 4px 6px 12px;
-  font-weight: 600;
-  font-size: 15px;
+  display: flex; align-items: center; gap: 11px;
+  padding: 6px 6px 16px;
   white-space: nowrap;
 }
-.logo {
-  width: 28px; height: 28px;
-  display: grid; place-items: center;
-  border-radius: 8px;
-  background: var(--texto);
-  color: var(--fundo);
+.marca-barra {
+  width: 4px; height: 34px;
+  background: var(--azul);
   flex: none;
 }
-.logo svg { width: 16px; height: 16px; stroke-width: 2.6; }
+.marca-texto { display: flex; flex-direction: column; line-height: 1; }
+.marca-texto strong {
+  font-family: "Roboto Condensed", "Roboto", "Arial Narrow", sans-serif;
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: 21px;
+  text-transform: uppercase;
+  letter-spacing: .01em;
+  color: var(--texto);
+}
+.marca-texto small {
+  margin-top: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  color: var(--suave);
+}
+.marca-curta {
+  display: none;
+  font-family: "Roboto Condensed", "Roboto", "Arial Narrow", sans-serif;
+  font-stretch: 75%;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--texto);
+}
 
 .criar { padding: 4px 0 10px; }
 
@@ -231,7 +251,9 @@ main > section { display: flex; flex-direction: column; gap: 20px; animation: en
 [data-menu="recolhido"] .grupo a,
 [data-menu="recolhido"] .grupo button { justify-content: center; padding: 9px; }
 [data-menu="recolhido"] .criar .btn { padding: 0; width: 44px; height: 36px; justify-content: center; }
-[data-menu="recolhido"] .marca { justify-content: center; padding-inline: 0; }
+[data-menu="recolhido"] .marca { justify-content: center; padding-inline: 0; gap: 6px; }
+[data-menu="recolhido"] .marca-curta { display: block; }
+[data-menu="recolhido"] .marca-barra { height: 22px; }
 [data-menu="recolhido"] .lateral-rodape { justify-content: center; padding-inline: 0; }
 
 .veu {
@@ -774,7 +796,9 @@ dialog footer {
   }
   .menu-aberto .lateral { transform: none; box-shadow: var(--sombra-alta); }
   /* No celular o menu sempre abre completo */
-  [data-menu="recolhido"] .lateral .marca-texto,
+  [data-menu="recolhido"] .lateral .marca-curta { display: none; }
+  [data-menu="recolhido"] .lateral .marca-texto { display: flex; }
+  [data-menu="recolhido"] .lateral .marca-barra { height: 34px; }
   [data-menu="recolhido"] .lateral .grupo span,
   [data-menu="recolhido"] .lateral .grupo-titulo,
   [data-menu="recolhido"] .lateral .lateral-rodape div,
