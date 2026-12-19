@@ -201,3 +201,89 @@ export function paraCsv(linhas) {
   const celula = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
   return "\ufeff" + linhas.map(l => l.map(celula).join(";")).join("\n");
 }
+
+// ---------- Relatórios ----------
+
+const HORA = 60 * 60 * 1000;
+
+function resumoConcluidos(lista, agora) {
+  const concluidos = lista.filter(a => a.status === "concluido");
+  const noSla = concluidos.filter(a => situacaoSla(a, agora) === "cumprido").length;
+  const horas = concluidos.map(a => (new Date(a.concluidoEm) - new Date(a.criadoEm)) / HORA);
+  return {
+    total: lista.length,
+    concluidos: concluidos.length,
+    percentualSla: concluidos.length ? noSla / concluidos.length : 0,
+    tempoMedioHoras: horas.length ? horas.reduce((s, h) => s + h, 0) / horas.length : 0
+  };
+}
+
+// Desempenho de cada equipe (e dos atendimentos sem equipe, se houver).
+export function desempenhoPorEquipe(lista, equipes, agora = new Date()) {
+  const linhas = equipes.map(e => ({ id: e.id, nome: e.nome, ...resumoConcluidos(lista.filter(a => a.equipeId === e.id), agora) }));
+  const semEquipe = lista.filter(a => !equipes.some(e => e.id === a.equipeId));
+  if (semEquipe.length) linhas.push({ id: "", nome: "Sem equipe", ...resumoConcluidos(semEquipe, agora) });
+  return linhas;
+}
+
+// Percentual de concluídos dentro do SLA em cada prioridade.
+export function slaPorPrioridade(lista, agora = new Date()) {
+  return Object.keys(PRIORIDADES).map(p => ({ prioridade: p, ...resumoConcluidos(lista.filter(a => a.prioridade === p), agora) }));
+}
+
+// Quantidade de atendimentos por dia da semana (0 = domingo).
+export function contagemPorDiaSemana(lista) {
+  const dias = Array(7).fill(0);
+  lista.forEach(a => {
+    if (!a.data) return;
+    const [ano, mes, dia] = a.data.split("-").map(Number);
+    dias[new Date(ano, mes - 1, dia).getDay()]++;
+  });
+  return dias;
+}
+
+// ---------- Agenda ----------
+
+// Datas que aparecem no calendário do mês, em semanas completas de segunda a domingo.
+export function diasDoCalendario(mes) {
+  const [ano, m] = mes.split("-").map(Number);
+  const primeiro = new Date(ano, m - 1, 1);
+  const recuo = (primeiro.getDay() + 6) % 7; // segunda = 0
+  const inicio = new Date(ano, m - 1, 1 - recuo);
+  const total = Math.ceil((recuo + diasNoMes(mes)) / 7) * 7;
+  return Array.from({ length: total }, (_, i) => dataISO(new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i, 12)));
+}
+
+export function mesSeguinte(mes) {
+  const [ano, m] = mes.split("-").map(Number);
+  const d = new Date(ano, m, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+// ---------- Clientes ----------
+
+export function resumoCliente(atendimentos, nome) {
+  const doCliente = atendimentos.filter(a => a.cliente === nome);
+  const abertos = doCliente.filter(a => ["pendente", "agendado", "em-andamento"].includes(a.status)).length;
+  const datas = doCliente.map(a => a.data).filter(Boolean).sort();
+  return { total: doCliente.length, abertos, ultimo: datas.at(-1) || "" };
+}
+
+export function validarCliente(c, clientes = []) {
+  const erros = [];
+  const nome = c.nome?.trim() || "";
+  if (!nome) erros.push("Informe o nome do cliente.");
+  if (nome && clientes.some(x => x.id !== c.id && x.nome.toLowerCase() === nome.toLowerCase())) {
+    erros.push("Já existe um cliente com esse nome.");
+  }
+  if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim())) erros.push("E-mail inválido.");
+  const digitos = (c.telefone || "").replace(/\D/g, "");
+  if (c.telefone && (digitos.length < 10 || digitos.length > 11)) erros.push("Telefone deve ter DDD e 8 ou 9 dígitos.");
+  return { valido: erros.length === 0, erros };
+}
+
+export function formatarTelefone(valor = "") {
+  const d = valor.replace(/\D/g, "").slice(0, 11);
+  if (d.length < 10) return valor.trim();
+  return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+}

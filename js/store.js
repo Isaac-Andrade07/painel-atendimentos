@@ -1,6 +1,6 @@
 // Estado da aplicação: guarda os dados, salva no navegador e avisa a interface quando algo muda.
 
-import { STATUS, PRIORIDADES, podeMudar, dataISO } from "./regras.js";
+import { STATUS, PRIORIDADES, podeMudar, dataISO, formatarTelefone } from "./regras.js";
 
 const CHAVE = "painel-atendimentos-v2";
 const CHAVE_V1 = "painel-atendimentos";
@@ -17,6 +17,7 @@ function estadoVazio() {
     versao: VERSAO,
     seqProtocolo: 0,
     atendimentos: [],
+    clientes: [],
     equipes: [
       { id: "eq-norte", nome: "Equipe Norte", capacidadeDia: 4 },
       { id: "eq-sul", nome: "Equipe Sul", capacidadeDia: 3 },
@@ -33,12 +34,25 @@ function lerStorage(chave) {
   }
 }
 
+// Versões anteriores não tinham o cadastro de clientes: monta a lista a partir dos atendimentos.
+function completarClientes(dados) {
+  if (!Array.isArray(dados.clientes)) dados.clientes = [];
+  const nomes = new Set(dados.clientes.map(c => c.nome));
+  dados.atendimentos.forEach(a => {
+    if (a.cliente && !nomes.has(a.cliente)) {
+      nomes.add(a.cliente);
+      dados.clientes.push({ id: gerarId("cl"), nome: a.cliente, contato: "", telefone: "", email: "", cidade: "", observacoes: "" });
+    }
+  });
+  return dados;
+}
+
 function carregar() {
   const salvo = lerStorage(CHAVE);
-  if (salvo?.versao === VERSAO) return salvo;
+  if (salvo?.versao === VERSAO) return completarClientes(salvo);
 
   const antigo = lerStorage(CHAVE_V1);
-  if (Array.isArray(antigo) && antigo.length) return migrarV1(antigo);
+  if (Array.isArray(antigo) && antigo.length) return completarClientes(migrarV1(antigo));
 
   return estadoVazio();
 }
@@ -116,6 +130,7 @@ export const obterEstado = () => estado;
 export const assinar = fn => (ouvintes.add(fn), () => ouvintes.delete(fn));
 export const buscarAtendimento = id => estado.atendimentos.find(a => a.id === id);
 export const buscarEquipe = id => estado.equipes.find(e => e.id === id);
+export const buscarCliente = id => estado.clientes.find(c => c.id === id);
 
 // ---------- Atendimentos ----------
 
@@ -139,6 +154,7 @@ export function criarAtendimento(dados) {
   registrar(a, `Atendimento criado com prioridade ${PRIORIDADES[a.prioridade].nome}`, agora);
   if (a.status === "agendado") registrar(a, `Agendado para ${a.data} (${nomeEquipe(a.equipeId)})`, agora);
   estado.atendimentos.push(a);
+  completarClientes(estado);
   notificar();
   return a;
 }
@@ -165,7 +181,50 @@ export function atualizarAtendimento(id, dados) {
     mudancas.push("status alterado para Agendado");
   }
   registrar(a, mudancas.length ? `Editado: ${mudancas.join(", ")}` : "Dados editados");
+  completarClientes(estado);
   notificar();
+}
+
+export function adicionarNota(id, texto) {
+  const a = buscarAtendimento(id);
+  const limpo = texto?.trim();
+  if (!a || !limpo) return false;
+  registrar(a, `Anotação: ${limpo.slice(0, 500)}`);
+  notificar();
+  return true;
+}
+
+// Cria um novo atendimento com os mesmos dados, sem data, para ser reagendado.
+export function duplicarAtendimento(id) {
+  const a = buscarAtendimento(id);
+  if (!a) return null;
+  const copia = criarAtendimento({ ...a, data: "", hora: "", observacoes: a.observacoes });
+  registrar(copia, `Criado a partir de ${a.protocolo}`);
+  notificar();
+  return copia;
+}
+
+// ---------- Ações em lote ----------
+
+export function atribuirEquipeEmLote(ids, equipeId) {
+  let alterados = 0;
+  ids.forEach(id => {
+    const a = buscarAtendimento(id);
+    if (!a || ["concluido", "cancelado"].includes(a.status) || a.equipeId === equipeId) return;
+    a.equipeId = equipeId;
+    registrar(a, `Equipe alterada para ${nomeEquipe(equipeId)} (ação em lote)`);
+    alterados++;
+  });
+  if (alterados) notificar();
+  return alterados;
+}
+
+export function excluirEmLote(ids) {
+  const conjunto = new Set(ids);
+  const antes = estado.atendimentos.length;
+  estado.atendimentos = estado.atendimentos.filter(a => !conjunto.has(a.id));
+  notificar();
+  return antes - estado.atendimentos.length;
 }
 
 export function mudarStatus(id, novoStatus) {
@@ -187,6 +246,38 @@ export function mudarStatus(id, novoStatus) {
 export function excluirAtendimento(id) {
   estado.atendimentos = estado.atendimentos.filter(a => a.id !== id);
   notificar();
+}
+
+// ---------- Clientes ----------
+
+export function salvarCliente(dados) {
+  const limpo = {
+    nome: dados.nome.trim(),
+    contato: dados.contato?.trim() || "",
+    telefone: formatarTelefone(dados.telefone || ""),
+    email: dados.email?.trim() || "",
+    cidade: dados.cidade?.trim() || "",
+    observacoes: dados.observacoes?.trim() || ""
+  };
+  if (dados.id) {
+    const c = buscarCliente(dados.id);
+    // Se o nome mudou, os atendimentos acompanham.
+    if (c.nome !== limpo.nome) estado.atendimentos.forEach(a => { if (a.cliente === c.nome) a.cliente = limpo.nome; });
+    Object.assign(c, limpo);
+  } else {
+    estado.clientes.push({ id: gerarId("cl"), ...limpo });
+  }
+  notificar();
+}
+
+export function excluirCliente(id) {
+  const c = buscarCliente(id);
+  if (!c) return { ok: false, motivo: "Cliente não encontrado." };
+  const emUso = estado.atendimentos.some(a => a.cliente === c.nome);
+  if (emUso) return { ok: false, motivo: "Esse cliente tem atendimentos registrados e não pode ser excluído." };
+  estado.clientes = estado.clientes.filter(x => x.id !== id);
+  notificar();
+  return { ok: true };
 }
 
 // ---------- Equipes ----------
@@ -221,7 +312,7 @@ export function importarJson(texto) {
   if (dados?.versao !== VERSAO || !Array.isArray(dados.atendimentos) || !Array.isArray(dados.equipes)) {
     throw new Error("Arquivo inválido: não é um backup deste painel.");
   }
-  estado = dados;
+  estado = completarClientes(dados);
   notificar();
 }
 
@@ -231,7 +322,19 @@ export function limparTudo() {
 }
 
 export function gerarExemplo(quantidade = 60) {
-  const clientes = ["Transportadora Alfa", "Logística Beta", "Frota Gama", "Locadora Delta", "Seguradora Ômega"];
+  const fichas = [
+    ["Transportadora Alfa", "Marcos Ribeiro", "41987650001", "operacao@alfa.exemplo", "Curitiba"],
+    ["Logística Beta", "Juliana Prado", "41987650002", "frota@beta.exemplo", "São José dos Pinhais"],
+    ["Frota Gama", "Carlos Menezes", "41987650003", "carlos@gama.exemplo", "Araucária"],
+    ["Locadora Delta", "Patrícia Lopes", "41987650004", "patricia@delta.exemplo", "Curitiba"],
+    ["Seguradora Ômega", "Rafael Torres", "41987650005", "sinistros@omega.exemplo", "Pinhais"]
+  ];
+  fichas.forEach(([nome, contato, telefone, email, cidade]) => {
+    if (!estado.clientes.some(c => c.nome === nome)) {
+      estado.clientes.push({ id: gerarId("cl"), nome, contato, telefone: formatarTelefone(telefone), email, cidade, observacoes: "" });
+    }
+  });
+  const clientes = fichas.map(f => f[0]);
   const servicos = ["Vistoria", "Instalação", "Recuperação", "Manutenção", "Desinstalação"];
   const prioridades = ["urgente", "alta", "alta", "media", "media", "media", "baixa"];
   const agora = Date.now();

@@ -2,7 +2,8 @@
 
 import {
   STATUS, PRIORIDADES, TRANSICOES, statusReal, situacaoSla, prazoSla, estaAtrasado,
-  calcularKpis, variacao, contagemPorDia, ranking, ocupacao, doMes, mesAnterior, dataISO
+  calcularKpis, variacao, contagemPorDia, ranking, ocupacao, doMes, mesAnterior, dataISO,
+  desempenhoPorEquipe, slaPorPrioridade, contagemPorDiaSemana, diasDoCalendario, resumoCliente
 } from "./regras.js";
 import { graficoArea, graficoRosca } from "./graficos.js";
 
@@ -28,6 +29,7 @@ const SLA = {
   "n/a": ["Não se aplica", "var(--cinza)"]
 };
 
+const MESES_LONGOS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 const $ = id => document.getElementById(id);
@@ -207,27 +209,41 @@ function renderGraficoDias(lista, mes, periodo) {
   $("subGrafico").textContent = `${totalPeriodo} atendimento(s) agendado(s) ${textoPeriodo}`;
 }
 
-function renderAlertas(estado) {
+// Lista de pontos de atenção, usada no dashboard e no sino da barra superior.
+export function alertasDe(estado) {
   const hoje = dataISO();
-  const abertos = estado.atendimentos;
+  const todos = estado.atendimentos;
   const itens = [];
-  const estourados = abertos.filter(a => situacaoSla(a) === "estourado").length;
-  const risco = abertos.filter(a => situacaoSla(a) === "em-risco").length;
-  const atrasados = abertos.filter(a => estaAtrasado(a, hoje)).length;
-  const hojeSemEquipe = abertos.filter(a => a.data === hoje && statusReal(a) === "sem-equipe").length;
-  const pendentes = abertos.filter(a => a.status === "pendente").length;
-  const lotadas = estado.equipes.filter(e => ocupacao(abertos, e, hoje).livre < 0).map(e => e.nome);
+  const estourados = todos.filter(a => situacaoSla(a) === "estourado").length;
+  const risco = todos.filter(a => situacaoSla(a) === "em-risco").length;
+  const atrasados = todos.filter(a => estaAtrasado(a, hoje)).length;
+  const hojeSemEquipe = todos.filter(a => a.data === hoje && statusReal(a) === "sem-equipe").length;
+  const pendentes = todos.filter(a => a.status === "pendente").length;
+  const lotadas = estado.equipes.filter(e => ocupacao(todos, e, hoje).livre < 0).map(e => e.nome);
 
-  if (estourados) itens.push(["var(--vermelho)", `${estourados} atendimento(s) com SLA estourado.`]);
-  if (hojeSemEquipe) itens.push(["var(--vermelho)", `${hojeSemEquipe} atendimento(s) hoje ainda sem equipe.`]);
-  if (atrasados) itens.push(["var(--amarelo)", `${atrasados} atendimento(s) com data vencida e não finalizado(s).`]);
-  if (risco) itens.push(["var(--amarelo)", `${risco} atendimento(s) perto de estourar o SLA.`]);
-  if (lotadas.length) itens.push(["var(--amarelo)", `Acima da capacidade hoje: ${lotadas.join(", ")}.`]);
-  if (pendentes) itens.push(["var(--azul)", `${pendentes} atendimento(s) aguardando agendamento.`]);
+  if (estourados) itens.push({ cor: "var(--vermelho)", texto: `${estourados} atendimento(s) com SLA estourado.`, rota: "atendimentos" });
+  if (hojeSemEquipe) itens.push({ cor: "var(--vermelho)", texto: `${hojeSemEquipe} atendimento(s) hoje ainda sem equipe.`, rota: "atendimentos", status: "sem-equipe" });
+  if (atrasados) itens.push({ cor: "var(--amarelo)", texto: `${atrasados} atendimento(s) com data vencida e não finalizado(s).`, rota: "atendimentos" });
+  if (risco) itens.push({ cor: "var(--amarelo)", texto: `${risco} atendimento(s) perto de estourar o SLA.`, rota: "atendimentos" });
+  if (lotadas.length) itens.push({ cor: "var(--amarelo)", texto: `Acima da capacidade hoje: ${lotadas.join(", ")}.`, rota: "equipes" });
+  if (pendentes) itens.push({ cor: "var(--azul)", texto: `${pendentes} atendimento(s) aguardando agendamento.`, rota: "atendimentos", status: "pendente" });
+  return itens;
+}
 
-  $("alertas").innerHTML = itens.length
-    ? itens.map(([c, t]) => `<li style="--c:${c}">${esc(t)}</li>`).join("")
-    : `<li class="ok">Tudo em dia. Nenhum ponto de atenção.</li>`;
+const itemAlerta = i => `<li style="--c:${i.cor}" data-rota-alerta="${i.rota}" data-status-alerta="${i.status || ""}">${esc(i.texto)}</li>`;
+const semAlertas = `<li class="ok">Tudo em dia. Nenhum ponto de atenção.</li>`;
+
+function renderAlertas(estado) {
+  const itens = alertasDe(estado);
+  $("alertas").innerHTML = itens.length ? itens.map(itemAlerta).join("") : semAlertas;
+}
+
+export function renderAvisos(estado) {
+  const itens = alertasDe(estado);
+  $("listaAvisos").innerHTML = itens.length ? itens.map(itemAlerta).join("") : semAlertas;
+  const urgentes = itens.filter(i => i.cor === "var(--vermelho)").length || itens.length;
+  $("qtdAvisos").hidden = !itens.length;
+  $("qtdAvisos").textContent = urgentes;
 }
 
 function barraH(nome, valor, fracao, cor = "var(--azul)") {
@@ -250,9 +266,10 @@ function corCss(valor) {
 
 // ---------- Tabela ----------
 
-export function renderTabela(itens, equipes, ordem) {
+export function renderTabela(itens, equipes, ordem, selecionados = new Set()) {
   $("tabelaCorpo").innerHTML = itens.map(a => `
-    <tr data-id="${a.id}" class="${estaAtrasado(a) ? "atrasado" : ""}" tabindex="0">
+    <tr data-id="${a.id}" class="${estaAtrasado(a) ? "atrasado" : ""} ${selecionados.has(a.id) ? "selecionado" : ""}" tabindex="0">
+      <td class="col-check"><input type="checkbox" data-selecionar="${a.id}" ${selecionados.has(a.id) ? "checked" : ""} aria-label="Selecionar ${esc(a.protocolo)}"></td>
       <td class="protocolo">${esc(a.protocolo)}</td>
       <td>${formatarData(a.data)} ${esc(a.hora)}</td>
       <td><span class="cliente">${esc(a.cliente)}</span></td>
@@ -263,6 +280,9 @@ export function renderTabela(itens, equipes, ordem) {
       <td>${badgeSla(a)}</td>
     </tr>`).join("");
   $("tabelaVazia").hidden = itens.length > 0;
+  const marcados = itens.filter(a => selecionados.has(a.id)).length;
+  $("checkTodos").checked = itens.length > 0 && marcados === itens.length;
+  $("checkTodos").indeterminate = marcados > 0 && marcados < itens.length;
 
   document.querySelectorAll("th[data-campo]").forEach(th => {
     th.querySelector(".seta")?.remove();
@@ -279,6 +299,121 @@ export function renderPaginacao({ pagina, totalPaginas }, total) {
       <button class="btn mini" data-pagina="${pagina - 1}" ${pagina <= 1 ? "disabled" : ""}>Anterior</button>
       <button class="btn mini" data-pagina="${pagina + 1}" ${pagina >= totalPaginas ? "disabled" : ""}>Próxima</button>
     </div>`;
+}
+
+export function renderLote(selecionados, equipes) {
+  $("barraLote").hidden = selecionados.size === 0;
+  $("qtdLote").textContent = `${selecionados.size} selecionado(s)`;
+  preencherSelect($("loteEquipe"), equipes.map(e => [e.id, e.nome]), "Sem equipe");
+}
+
+// ---------- Agenda ----------
+
+export function renderAgenda(estado, mes) {
+  const [ano, m] = mes.split("-").map(Number);
+  $("tituloAgenda").textContent = `Agenda de ${MESES_LONGOS[m - 1]} de ${ano}`;
+  const hoje = dataISO();
+  const porDia = new Map();
+  estado.atendimentos
+    .filter(a => a.data && a.status !== "cancelado")
+    .sort((x, y) => (x.hora || "99").localeCompare(y.hora || "99"))
+    .forEach(a => porDia.set(a.data, [...(porDia.get(a.data) || []), a]));
+
+  const cabecalho = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map(d => `<div class="cal-semana">${d}</div>`).join("");
+  const dias = diasDoCalendario(mes).map(dia => {
+    const itens = porDia.get(dia) || [];
+    const classes = ["cal-dia", dia.startsWith(mes) ? "" : "fora", dia === hoje ? "hoje" : ""].join(" ");
+    const visiveis = itens.slice(0, 3).map(a => `
+      <button class="cal-item" data-id="${a.id}" style="--c:${COR_STATUS[statusReal(a)]}" title="${esc(`${a.hora} ${a.cliente} · ${a.servico}`)}">
+        <b>${esc(a.hora || "--:--")}</b><span>${esc(a.cliente)}</span>
+      </button>`).join("");
+    const resto = itens.length > 3 ? `<span class="cal-mais">+${itens.length - 3} atendimento(s)</span>` : "";
+    return `<div class="${classes}" data-dia="${dia}"><span class="cal-num">${Number(dia.slice(8))}</span>${visiveis}${resto}</div>`;
+  }).join("");
+  $("calendario").innerHTML = cabecalho + dias;
+}
+
+// ---------- Clientes ----------
+
+export function renderClientes(estado, busca = "") {
+  const termo = busca.trim().toLowerCase();
+  const lista = estado.clientes
+    .filter(c => !termo || `${c.nome} ${c.contato} ${c.cidade}`.toLowerCase().includes(termo))
+    .sort((x, y) => x.nome.localeCompare(y.nome));
+  $("tabelaClientes").innerHTML = lista.map(c => {
+    const r = resumoCliente(estado.atendimentos, c.nome);
+    return `<tr>
+      <td><span class="contato"><span class="cliente">${esc(c.nome)}</span><small>${esc(c.cidade || "Cidade não informada")}</small></span></td>
+      <td><span class="contato">${esc(c.contato || "—")}<small>${esc(c.telefone || c.email || "")}</small></span></td>
+      <td class="num">${r.total}${r.abertos ? ` <span class="badge" style="--c:var(--azul)">${r.abertos} em aberto</span>` : ""}</td>
+      <td>${formatarData(r.ultimo)}</td>
+      <td><button class="btn mini" data-ver-cliente="${esc(c.nome)}">Ver</button>
+          <button class="btn mini" data-editar-cliente="${c.id}">Editar</button>
+          <button class="btn mini" data-excluir-cliente="${c.id}">Excluir</button></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="5" class="vazio">${termo ? "Nenhum cliente encontrado." : "Nenhum cliente cadastrado."}</td></tr>`;
+}
+
+export function preencherCliente(form, c) {
+  form.reset();
+  form.id.value = c?.id || "";
+  ["nome", "contato", "telefone", "email", "cidade", "observacoes"].forEach(k => { form[k].value = c?.[k] || ""; });
+  $("tituloFormCliente").textContent = c ? `Editar ${c.nome}` : "Novo cliente";
+  $("mensagensCliente").innerHTML = "";
+}
+
+export function mensagensCliente(erros) {
+  $("mensagensCliente").innerHTML = erros.map(t => `<li style="--c:var(--vermelho)">${esc(t)}</li>`).join("");
+}
+
+// ---------- Relatórios ----------
+
+export function renderRelatorios(estado, mes) {
+  const lista = doMes(estado.atendimentos, mes);
+  const [ano, m] = mes.split("-").map(Number);
+  $("subRelatorio").textContent = `${lista.length} atendimento(s) em ${MESES_LONGOS[m - 1]} de ${ano}`;
+
+  const desempenho = desempenhoPorEquipe(lista, estado.equipes);
+  $("tabelaDesempenho").innerHTML = desempenho.map(d => `<tr>
+      <td><span class="cliente">${esc(d.nome)}</span></td>
+      <td class="num">${d.total}</td>
+      <td class="num">${d.concluidos}</td>
+      <td>${d.concluidos ? barraMini(d.percentualSla) : "—"}</td>
+      <td class="num">${d.concluidos ? `${d.tempoMedioHoras.toFixed(1)} h` : "—"}</td>
+    </tr>`).join("") || `<tr><td colspan="5" class="vazio">Nenhuma equipe cadastrada.</td></tr>`;
+
+  const sla = slaPorPrioridade(lista);
+  $("slaPrioridade").innerHTML = sla.some(s => s.concluidos)
+    ? sla.map(s => barraH(`${PRIORIDADES[s.prioridade].nome} (${PRIORIDADES[s.prioridade].slaHoras}h)`,
+      s.concluidos ? pct(s.percentualSla) : "—", s.percentualSla, corSla(s.percentualSla))).join("")
+    : `<p class="vazio">Nenhum atendimento concluído neste mês.</p>`;
+
+  const servicos = ranking(lista, "servico", 8);
+  const maxServ = Math.max(1, ...servicos.map(s => s.total));
+  $("porServico").innerHTML = servicos.length
+    ? servicos.map(s => barraH(s.nome, s.total, s.total / maxServ, "var(--roxo)")).join("")
+    : `<p class="vazio">Sem dados neste mês.</p>`;
+
+  const semana = contagemPorDiaSemana(lista);
+  const ordem = [1, 2, 3, 4, 5, 6, 0];
+  const nomes = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  const maxSem = Math.max(1, ...semana);
+  $("porSemana").innerHTML = ordem.map(d =>
+    `<div><b>${semana[d]}</b><i style="height:${(semana[d] / maxSem) * 100}%"></i>${nomes[d]}</div>`).join("");
+
+  const rank = ranking(lista, "cliente");
+  const max = Math.max(1, ...rank.map(r => r.total));
+  $("rankRelatorio").innerHTML = rank.length
+    ? rank.map(r => barraH(r.nome, r.total, r.total / max)).join("")
+    : `<p class="vazio">Sem dados neste mês.</p>`;
+
+  return { desempenho, sla, servicos, semana };
+}
+
+const corSla = v => (v >= 0.85 ? "var(--verde)" : v >= 0.6 ? "var(--amarelo)" : "var(--vermelho)");
+
+function barraMini(fracao) {
+  return `<div class="ocup"><div class="trilho"><div class="preench" style="width:${fracao * 100}%;--c:${corSla(fracao)}"></div></div>${pct(fracao)}</div>`;
 }
 
 // ---------- Kanban ----------
@@ -350,6 +485,10 @@ export function renderDetalhe(a, equipes) {
       ${proximos.length ? `<div><span class="dica">Mudar status para</span><div class="acoes-status">
         ${proximos.map(s => `<button class="btn mini" data-mudar="${s}"><span class="badge" style="--c:${COR_STATUS[s]};border:0;padding:0;height:auto;background:none">${STATUS[s]}</span></button>`).join("")}
       </div></div>` : ""}
+      <form class="nota" id="formNota">
+        <input name="nota" maxlength="500" placeholder="Escreva uma anotação para o histórico" aria-label="Nova anotação">
+        <button class="btn" type="submit">Anotar</button>
+      </form>
       <div>
         <span class="dica">Histórico</span>
         <ul class="timeline">
@@ -358,7 +497,8 @@ export function renderDetalhe(a, equipes) {
       </div>
     </div>
     <footer>
-      <button class="btn" data-excluir>Excluir</button>
+      <button class="btn perigo-texto" data-excluir>Excluir</button>
+      <button class="btn" data-duplicar><svg><use href="#i-copia"/></svg>Duplicar</button>
       <button class="btn primario" data-editar>Editar</button>
     </footer>`;
 }
@@ -368,7 +508,7 @@ export function renderDetalhe(a, equipes) {
 export function preencherFormulario(form, a, estado) {
   preencherSelect(form.prioridade, Object.entries(PRIORIDADES).map(([k, p]) => [k, `${p.nome} (SLA ${p.slaHoras}h)`]));
   preencherSelect(form.equipeId, estado.equipes.map(e => [e.id, e.nome]), "Sem equipe por enquanto");
-  $("listaClientes").innerHTML = [...new Set(estado.atendimentos.map(x => x.cliente))]
+  $("listaClientes").innerHTML = estado.clientes.map(c => c.nome).sort()
     .map(c => `<option value="${esc(c)}">`).join("");
 
   form.reset();
@@ -380,7 +520,7 @@ export function preencherFormulario(form, a, estado) {
   form.data.value = a?.data || "";
   form.hora.value = a?.hora || "";
   form.observacoes.value = a?.observacoes || "";
-  $("tituloForm").textContent = a ? `Editar ${a.protocolo}` : "Novo atendimento";
+  $("tituloForm").textContent = a?.id ? `Editar ${a.protocolo}` : "Novo atendimento";
   mostrarMensagens([], []);
 }
 
