@@ -4,7 +4,7 @@ import {
   STATUS, PRIORIDADES, TRANSICOES, statusReal, situacaoSla, prazoSla, estaAtrasado,
   calcularKpis, variacao, contagemPorDia, ranking, ocupacao, doMes, mesAnterior, dataISO
 } from "./regras.js";
-import { graficoBarras, graficoRosca } from "./graficos.js";
+import { graficoArea, graficoRosca } from "./graficos.js";
 
 export const COR_STATUS = {
   "pendente": "var(--vermelho)",
@@ -25,10 +25,13 @@ const SLA = {
   "estourado": ["Estourado", "var(--vermelho)"],
   "cumprido": ["Cumprido", "var(--verde)"],
   "violado": ["Fora do prazo", "var(--vermelho)"],
-  "n/a": ["—", "var(--cinza)"]
+  "n/a": ["Não se aplica", "var(--cinza)"]
 };
 
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
 const $ = id => document.getElementById(id);
+const icone = (nome, classe = "") => `<svg class="${classe}" aria-hidden="true"><use href="#i-${nome}"/></svg>`;
 
 // ---------- Utilitários ----------
 
@@ -81,39 +84,80 @@ export function preencherSelect(select, opcoes, primeira) {
   if ([...select.options].some(o => o.value === valor)) select.value = valor;
 }
 
+// Número de atendimentos ainda em aberto, mostrado ao lado de "Atendimentos" no menu.
+export function renderContador(estado) {
+  const abertos = estado.atendimentos.filter(a => ["pendente", "agendado", "em-andamento"].includes(a.status)).length;
+  $("contAbertos").textContent = abertos || "";
+  $("resumoLateral").textContent = abertos ? `${abertos} em aberto agora` : "Atendimento e campo";
+}
+
 // ---------- Dashboard ----------
 
-function cartaoKpi(rotulo, valor, { anterior, formato = v => v, inverso = false } = {}) {
-  let comparacao = "";
+/**
+ * Cartão de indicador.
+ * textos: [quando melhora, quando piora, quando fica igual]
+ */
+function cartaoKpi(rotulo, valor, { anterior, formato = v => v, inverso = false, textos = [], descricao = "", pilula } = {}) {
+  let selo = "";
+  let linha = "";
   if (anterior !== undefined) {
     const v = variacao(valor, anterior);
     const melhor = inverso ? v < 0 : v > 0;
     const classe = v === 0 ? "" : melhor ? "sobe" : "desce";
-    const seta = v > 0 ? "▲" : v < 0 ? "▼" : "•";
-    comparacao = `<small><span class="${classe}">${seta} ${pct(Math.abs(v))}</span> vs. mês anterior</small>`;
+    const seta = v >= 0 ? "sobe" : "desce";
+    const sinal = v > 0 ? "+" : v < 0 ? "−" : "";
+    selo = `<span class="kpi-pilula ${classe}" title="Comparado ao mês anterior">${icone(seta)}${sinal}${pct(Math.abs(v))}</span>`;
+    const texto = v === 0 ? (textos[2] || "Estável em relação ao mês anterior") : melhor ? textos[0] : textos[1];
+    linha = `<p class="kpi-linha">${esc(texto)}${v === 0 ? "" : icone(seta, classe)}</p>`;
+  } else if (pilula) {
+    selo = `<span class="kpi-pilula ${pilula.classe || ""}">${esc(pilula.texto)}</span>`;
+    linha = `<p class="kpi-linha">${esc(textos[0] || "")}</p>`;
   }
-  return `<div class="kpi"><span>${rotulo}</span><strong>${formato(valor)}</strong>${comparacao}</div>`;
+  return `<div class="kpi">
+    <span class="kpi-rotulo">${esc(rotulo)}</span>
+    <div class="kpi-topo"><strong class="kpi-valor">${esc(formato(valor))}</strong>${selo}</div>
+    ${linha}
+    <p class="kpi-desc">${esc(descricao)}</p>
+  </div>`;
 }
 
-export function renderDashboard(estado, mes) {
+export function renderDashboard(estado, mes, periodo = "mes") {
   const lista = doMes(estado.atendimentos, mes);
   const antes = doMes(estado.atendimentos, mesAnterior(mes));
   const k = calcularKpis(lista);
   const ka = calcularKpis(antes);
 
   $("kpis").innerHTML = [
-    cartaoKpi("Recebidos no mês", k.total, { anterior: ka.total }),
-    cartaoKpi("Em aberto", k.abertos),
-    cartaoKpi("Taxa de conclusão", k.taxaConclusao, { anterior: ka.taxaConclusao, formato: pct }),
-    cartaoKpi("Concluídos no SLA", k.percentualSla, { anterior: ka.percentualSla, formato: pct }),
+    cartaoKpi("Recebidos no mês", k.total, {
+      anterior: ka.total,
+      textos: ["Mais demanda que no mês passado", "Menos demanda que no mês passado"],
+      descricao: "Atendimentos com data neste mês"
+    }),
+    cartaoKpi("Em aberto", k.abertos, {
+      pilula: k.slaEstourados
+        ? { texto: `${k.slaEstourados} estourado(s)`, classe: "desce" }
+        : { texto: "SLA em dia", classe: "sobe" },
+      textos: [k.abertos ? "Aguardando conclusão" : "Nada pendente"],
+      descricao: "Falta agendar, agendados e em andamento"
+    }),
+    cartaoKpi("Taxa de conclusão", k.taxaConclusao, {
+      anterior: ka.taxaConclusao, formato: pct,
+      textos: ["Ritmo de conclusão subiu", "Ritmo de conclusão caiu"],
+      descricao: "Concluídos sobre os não cancelados"
+    }),
+    cartaoKpi("Concluídos no SLA", k.percentualSla, {
+      anterior: ka.percentualSla, formato: pct,
+      textos: ["Mais entregas dentro do prazo", "Menos entregas dentro do prazo"],
+      descricao: "Finalizados antes do prazo da prioridade"
+    }),
     cartaoKpi("Tempo médio de conclusão", k.tempoMedioHoras, {
-      anterior: ka.tempoMedioHoras, inverso: true, formato: h => `${h.toFixed(1)} h`
+      anterior: ka.tempoMedioHoras, inverso: true, formato: h => `${h.toFixed(1)} h`,
+      textos: ["Conclusões mais rápidas", "Conclusões mais lentas"],
+      descricao: "Da abertura até a conclusão"
     })
   ].join("");
 
-  const hoje = dataISO();
-  const dias = contagemPorDia(lista, mes);
-  graficoBarras($("grafBarras"), dias, { destaque: hoje.startsWith(mes) ? Number(hoje.slice(8)) - 1 : -1 });
+  renderGraficoDias(lista, mes, periodo);
 
   const partes = Object.keys(STATUS).map(s => ({ rotulo: STATUS[s], valor: k.porStatus[s], cor: corCss(COR_STATUS[s]) }));
   graficoRosca($("grafRosca"), partes);
@@ -128,12 +172,39 @@ export function renderDashboard(estado, mes) {
     ? rank.map(r => barraH(r.nome, r.total, r.total / max)).join("")
     : `<p class="vazio">Sem dados neste mês.</p>`;
 
+  const hoje = dataISO();
   $("ocupacaoHoje").innerHTML = estado.equipes.length
     ? estado.equipes.map(e => {
       const o = ocupacao(estado.atendimentos, e, hoje);
       return barraH(e.nome, `${o.usados}/${o.capacidade}`, o.usados / o.capacidade, corOcupacao(o));
     }).join("")
     : `<p class="vazio">Nenhuma equipe cadastrada.</p>`;
+}
+
+function renderGraficoDias(lista, mes, periodo) {
+  const hoje = dataISO();
+  const agendados = contagemPorDia(lista, mes);
+  const concluidos = contagemPorDia(lista.filter(a => a.status === "concluido"), mes);
+  const nomeMes = MESES[Number(mes.slice(5, 7)) - 1];
+  const rotulos = agendados.map((_, i) => `${i + 1} ${nomeMes}`);
+
+  // Para "últimos N dias", o recorte termina hoje (se for o mês atual) ou no fim do mês.
+  let inicio = 0;
+  let fim = agendados.length;
+  if (periodo !== "mes") {
+    if (hoje.startsWith(mes)) fim = Number(hoje.slice(8, 10));
+    inicio = Math.max(0, fim - Number(periodo));
+  }
+  const destaque = hoje.startsWith(mes) ? Number(hoje.slice(8, 10)) - 1 - inicio : -1;
+
+  graficoArea($("grafArea"), [
+    { nome: "Agendados", valores: agendados.slice(inicio, fim), cor: "--primaria" },
+    { nome: "Concluídos", valores: concluidos.slice(inicio, fim), cor: "--primaria-forte" }
+  ], { rotulos: rotulos.slice(inicio, fim), destaque, dica: $("dicaGrafico") });
+
+  const totalPeriodo = agendados.slice(inicio, fim).reduce((s, v) => s + v, 0);
+  const textoPeriodo = periodo === "mes" ? "no mês" : `nos últimos ${periodo} dias`;
+  $("subGrafico").textContent = `${totalPeriodo} atendimento(s) agendado(s) ${textoPeriodo}`;
 }
 
 function renderAlertas(estado) {
@@ -184,7 +255,7 @@ export function renderTabela(itens, equipes, ordem) {
     <tr data-id="${a.id}" class="${estaAtrasado(a) ? "atrasado" : ""}" tabindex="0">
       <td class="protocolo">${esc(a.protocolo)}</td>
       <td>${formatarData(a.data)} ${esc(a.hora)}</td>
-      <td>${esc(a.cliente)}</td>
+      <td><span class="cliente">${esc(a.cliente)}</span></td>
       <td>${esc(a.servico)}</td>
       <td>${badgePrioridade(a)}</td>
       <td>${esc(nomeEquipe(equipes, a.equipeId))}</td>
@@ -205,8 +276,8 @@ export function renderPaginacao({ pagina, totalPaginas }, total) {
   $("paginacao").innerHTML = `
     <span>${total} atendimento(s) · página ${pagina} de ${totalPaginas}</span>
     <div>
-      <button class="btn sec mini" data-pagina="${pagina - 1}" ${pagina <= 1 ? "disabled" : ""}>‹ Anterior</button>
-      <button class="btn sec mini" data-pagina="${pagina + 1}" ${pagina >= totalPaginas ? "disabled" : ""}>Próxima ›</button>
+      <button class="btn mini" data-pagina="${pagina - 1}" ${pagina <= 1 ? "disabled" : ""}>Anterior</button>
+      <button class="btn mini" data-pagina="${pagina + 1}" ${pagina >= totalPaginas ? "disabled" : ""}>Próxima</button>
     </div>`;
 }
 
@@ -246,12 +317,12 @@ export function renderEquipes(estado) {
     const o = ocupacao(estado.atendimentos, e, hoje);
     const abertos = estado.atendimentos.filter(a => a.equipeId === e.id && ["agendado", "em-andamento"].includes(a.status)).length;
     return `<tr data-equipe="${e.id}">
-      <td><strong>${esc(e.nome)}</strong></td>
+      <td><span class="cliente">${esc(e.nome)}</span></td>
       <td>${e.capacidadeDia}</td>
       <td><div class="ocup"><div class="trilho"><div class="preench" style="width:${Math.min(100, o.usados / o.capacidade * 100)}%;--c:${corOcupacao(o)}"></div></div>${o.usados}/${o.capacidade}</div></td>
       <td>${abertos}</td>
-      <td><button class="btn sec mini" data-editar-equipe="${e.id}">Editar</button>
-          <button class="btn sec mini" data-excluir-equipe="${e.id}">Excluir</button></td>
+      <td><button class="btn mini" data-editar-equipe="${e.id}">Editar</button>
+          <button class="btn mini" data-excluir-equipe="${e.id}">Excluir</button></td>
     </tr>`;
   }).join("") || `<tr><td colspan="5" class="vazio">Nenhuma equipe cadastrada.</td></tr>`;
 }
@@ -264,7 +335,7 @@ export function renderDetalhe(a, equipes) {
   $("conteudoDetalhe").innerHTML = `
     <header>
       <div><span class="protocolo">${esc(a.protocolo)}</span><h2>${esc(a.cliente)} · ${esc(a.servico)}</h2></div>
-      <button type="button" class="fechar" data-fechar aria-label="Fechar">×</button>
+      <button type="button" class="btn-icone" data-fechar aria-label="Fechar">${icone("x")}</button>
     </header>
     <div class="detalhe-corpo">
       <div class="info">
@@ -276,8 +347,8 @@ export function renderDetalhe(a, equipes) {
         <div><span>Prazo do SLA</span>${formatarDataHora(prazo)}</div>
       </div>
       ${a.observacoes ? `<div><span class="dica">Observações</span><p>${esc(a.observacoes)}</p></div>` : ""}
-      ${proximos.length ? `<div><span class="dica">Mudar status</span><div class="acoes-status">
-        ${proximos.map(s => `<button class="btn sec mini" data-mudar="${s}">→ ${STATUS[s]}</button>`).join("")}
+      ${proximos.length ? `<div><span class="dica">Mudar status para</span><div class="acoes-status">
+        ${proximos.map(s => `<button class="btn mini" data-mudar="${s}"><span class="badge" style="--c:${COR_STATUS[s]};border:0;padding:0;height:auto;background:none">${STATUS[s]}</span></button>`).join("")}
       </div></div>` : ""}
       <div>
         <span class="dica">Histórico</span>
@@ -287,8 +358,8 @@ export function renderDetalhe(a, equipes) {
       </div>
     </div>
     <footer>
-      <button class="btn sec" data-excluir>Excluir</button>
-      <button class="btn" data-editar>Editar</button>
+      <button class="btn" data-excluir>Excluir</button>
+      <button class="btn primario" data-editar>Editar</button>
     </footer>`;
 }
 

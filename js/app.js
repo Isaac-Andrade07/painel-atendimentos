@@ -6,10 +6,12 @@ import * as ui from "./ui.js";
 
 const $ = id => document.getElementById(id);
 const ROTAS = ["dashboard", "atendimentos", "quadro", "equipes"];
+const celular = () => window.matchMedia("(max-width: 900px)").matches;
 
 const tela = {
   rota: "dashboard",
   mes: dataISO().slice(0, 7),
+  periodo: "mes",
   ordem: { campo: "data", direcao: "desc" },
   pagina: 1,
   detalheId: null
@@ -20,7 +22,8 @@ const tela = {
 function render() {
   const estado = store.obterEstado();
   atualizarFiltros(estado);
-  if (tela.rota === "dashboard") ui.renderDashboard(estado, tela.mes);
+  ui.renderContador(estado);
+  if (tela.rota === "dashboard") ui.renderDashboard(estado, tela.mes, tela.periodo);
   if (tela.rota === "atendimentos") renderLista(estado);
   if (tela.rota === "quadro") ui.renderKanban(estado);
   if (tela.rota === "equipes") ui.renderEquipes(estado);
@@ -56,8 +59,34 @@ function irPara() {
   const rota = location.hash.replace("#/", "");
   tela.rota = ROTAS.includes(rota) ? rota : "dashboard";
   document.querySelectorAll("[data-view]").forEach(s => { s.hidden = s.dataset.view !== tela.rota; });
-  document.querySelectorAll("[data-rota]").forEach(a => a.classList.toggle("ativo", a.dataset.rota === tela.rota));
+  document.querySelectorAll("[data-rota]").forEach(a => {
+    const ativo = a.dataset.rota === tela.rota;
+    a.classList.toggle("ativo", ativo);
+    ativo ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  });
+  fecharMenuCelular();
   render();
+}
+
+// ---------- Menu lateral ----------
+
+function alternarLateral() {
+  if (celular()) {
+    const aberto = document.body.classList.toggle("menu-aberto");
+    $("veu").hidden = !aberto;
+    return;
+  }
+  const recolhido = document.documentElement.dataset.menu === "recolhido";
+  if (recolhido) delete document.documentElement.dataset.menu;
+  else document.documentElement.dataset.menu = "recolhido";
+  try { localStorage.setItem("menu-recolhido", recolhido ? "0" : "1"); } catch {}
+  // O gráfico precisa ser redesenhado depois que a largura muda.
+  setTimeout(render, 220);
+}
+
+function fecharMenuCelular() {
+  document.body.classList.remove("menu-aberto");
+  $("veu").hidden = true;
 }
 
 // ---------- Formulário de atendimento ----------
@@ -67,6 +96,7 @@ function abrirFormulario(atendimento = null) {
   ui.preencherFormulario(form, atendimento, store.obterEstado());
   form.dataset.confirmado = "";
   form.querySelector("[type=submit]").textContent = "Salvar";
+  fecharMenuCelular();
   $("modalForm").showModal();
   form.cliente.focus();
 }
@@ -209,7 +239,7 @@ function configurarEquipes() {
   });
 }
 
-// ---------- Menu "Mais" ----------
+// ---------- Ações de dados (menu lateral e menu "Mais") ----------
 
 function baixar(nome, conteudo, tipo) {
   const link = document.createElement("a");
@@ -221,6 +251,7 @@ function baixar(nome, conteudo, tipo) {
 
 async function acaoMenu(acao) {
   const estado = store.obterEstado();
+  fecharMenuCelular();
   if (acao === "exemplo") {
     store.gerarExemplo();
     ui.toast("Dados de exemplo carregados.", "ok");
@@ -253,10 +284,16 @@ function configurarMenu() {
     botao.setAttribute("aria-expanded", String(!menu.hidden));
   });
   menu.addEventListener("click", e => {
-    const acao = e.target.dataset.acao;
+    const acao = e.target.closest("[data-acao]")?.dataset.acao;
     if (acao) { fechar(); acaoMenu(acao); }
   });
   document.addEventListener("click", fechar);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") fechar(); });
+
+  $("menuDados").addEventListener("click", e => {
+    const acao = e.target.closest("[data-acao]")?.dataset.acao;
+    if (acao) acaoMenu(acao);
+  });
 
   $("inputImportar").addEventListener("change", async e => {
     const arquivo = e.target.files[0];
@@ -272,6 +309,19 @@ function configurarMenu() {
   });
 }
 
+// ---------- Busca da barra superior ----------
+
+function configurarBusca() {
+  const global = $("buscaGlobal");
+  global.addEventListener("input", () => {
+    $("fBusca").value = global.value;
+    tela.pagina = 1;
+    if (tela.rota !== "atendimentos") location.hash = "#/atendimentos";
+    else render();
+  });
+  $("fBusca").addEventListener("input", () => { global.value = $("fBusca").value; });
+}
+
 // ---------- Tema ----------
 
 function alternarTema() {
@@ -283,7 +333,8 @@ function alternarTema() {
 }
 
 function atualizarBotaoTema() {
-  $("btnTema").textContent = document.documentElement.dataset.tema === "escuro" ? "☀️" : "🌙";
+  const escuro = document.documentElement.dataset.tema === "escuro";
+  $("btnTema").querySelector("use").setAttribute("href", escuro ? "#i-sol" : "#i-lua");
 }
 
 // ---------- Início ----------
@@ -292,8 +343,18 @@ function iniciar() {
   $("filtroMes").value = tela.mes;
   $("filtroMes").addEventListener("change", e => { tela.mes = e.target.value || tela.mes; render(); });
 
+  $("periodo").addEventListener("click", e => {
+    const botao = e.target.closest("[data-periodo]");
+    if (!botao) return;
+    tela.periodo = botao.dataset.periodo;
+    $("periodo").querySelectorAll("button").forEach(b => b.classList.toggle("ativo", b === botao));
+    render();
+  });
+
   $("btnNovo").addEventListener("click", () => abrirFormulario());
   $("btnTema").addEventListener("click", alternarTema);
+  $("btnLateral").addEventListener("click", alternarLateral);
+  $("veu").addEventListener("click", fecharMenuCelular);
   $("formAtendimento").addEventListener("submit", salvarFormulario);
   $("formAtendimento").addEventListener("input", e => {
     e.currentTarget.dataset.confirmado = "";
@@ -308,7 +369,7 @@ function iniciar() {
   ["fBusca", "fStatus", "fPrioridade", "fEquipe"].forEach(id =>
     $(id).addEventListener("input", () => { tela.pagina = 1; render(); })
   );
-  document.querySelector("thead").addEventListener("click", e => {
+  document.querySelector("[data-view=atendimentos] thead").addEventListener("click", e => {
     const campo = e.target.closest("th[data-campo]")?.dataset.campo;
     if (!campo) return;
     tela.ordem = { campo, direcao: tela.ordem.campo === campo && tela.ordem.direcao === "asc" ? "desc" : "asc" };
@@ -322,15 +383,20 @@ function iniciar() {
     if (e.key === "Enter" && e.target.dataset.id) abrirDetalhe(e.target.dataset.id);
   });
   $("paginacao").addEventListener("click", e => {
-    const p = e.target.dataset.pagina;
+    const p = e.target.closest("[data-pagina]")?.dataset.pagina;
     if (p) { tela.pagina = Number(p); render(); }
   });
 
   document.addEventListener("keydown", e => {
     const digitando = e.target.closest("input, textarea, select") || document.querySelector("dialog[open]");
-    if (!digitando && e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey) {
+    if (digitando || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.toLowerCase() === "n") {
       e.preventDefault();
       abrirFormulario();
+    }
+    if (e.key === "/") {
+      e.preventDefault();
+      $("buscaGlobal").focus();
     }
   });
 
@@ -338,10 +404,18 @@ function iniciar() {
   configurarKanban();
   configurarEquipes();
   configurarMenu();
+  configurarBusca();
 
   store.assinar(render);
   window.addEventListener("hashchange", irPara);
-  window.addEventListener("resize", () => tela.rota === "dashboard" && render());
+  let espera;
+  window.addEventListener("resize", () => {
+    clearTimeout(espera);
+    espera = setTimeout(() => {
+      if (!celular()) fecharMenuCelular();
+      if (tela.rota === "dashboard") render();
+    }, 120);
+  });
   setInterval(render, 60 * 1000); // mantém o SLA atualizado com o passar do tempo
 
   irPara();
