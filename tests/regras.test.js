@@ -3,7 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   statusReal, podeMudar, prazoSla, situacaoSla, estaAtrasado, calcularKpis,
-  variacao, contagemPorDia, ranking, ocupacao, validar, filtrar, ordenar, paginar, mesAnterior, paraCsv
+  variacao, contagemPorDia, ranking, ocupacao, validar, filtrar, ordenar, paginar, mesAnterior, paraCsv,
+  desempenhoPorEquipe, slaPorPrioridade, contagemPorDiaSemana, diasDoCalendario, mesSeguinte,
+  resumoCliente, validarCliente, formatarTelefone
 } from "../js/regras.js";
 
 const base = {
@@ -48,8 +50,8 @@ test("atraso só conta para agendados ou em andamento", () => {
 
 test("indicadores do mês", () => {
   const lista = [
-    novo({ id: "1", status: "concluido", concluidoEm: "2026-11-19T10:00:00.000Z" }),          // 24h, no SLA
-    novo({ id: "2", status: "concluido", concluidoEm: "2026-11-23T10:00:00.000Z" }),          // 120h, fora
+    novo({ id: "1", status: "concluido", concluidoEm: "2026-11-19T10:00:00.000Z" }), // 24h, no SLA
+    novo({ id: "2", status: "concluido", concluidoEm: "2026-11-23T10:00:00.000Z" }), // 120h, fora
     novo({ id: "3", status: "pendente", data: "" }),
     novo({ id: "4", status: "cancelado" })
   ];
@@ -102,4 +104,49 @@ test("filtro, ordenação e paginação", () => {
 
 test("CSV escapa aspas e usa ponto e vírgula", () => {
   assert.equal(paraCsv([["a", 'diz "oi"']]), '\ufeff"a";"diz ""oi"""');
+});
+
+// ---------- Relatórios, agenda e clientes ----------
+
+test("desempenho por equipe e SLA por prioridade", () => {
+  const equipes = [{ id: "eq1", nome: "Equipe 1" }, { id: "eq2", nome: "Equipe 2" }];
+  const lista = [
+    novo({ id: "1", status: "concluido", concluidoEm: "2026-11-19T10:00:00.000Z" }),
+    novo({ id: "2", status: "concluido", concluidoEm: "2026-11-23T10:00:00.000Z" }),
+    novo({ id: "3", equipeId: "" })
+  ];
+  const d = desempenhoPorEquipe(lista, equipes);
+  assert.equal(d.length, 3);
+  assert.deepEqual([d[0].total, d[0].concluidos, d[0].percentualSla, d[0].tempoMedioHoras], [2, 2, 0.5, 72]);
+  assert.equal(d[1].total, 0);
+  assert.equal(d[2].nome, "Sem equipe");
+  const media = slaPorPrioridade(lista).find(s => s.prioridade === "media");
+  assert.equal(media.percentualSla, 0.5);
+});
+
+test("contagem por dia da semana", () => {
+  // 20/11/2026 é sexta-feira (5) e 22/11/2026 é domingo (0)
+  const dias = contagemPorDiaSemana([novo({ data: "2026-11-20" }), novo({ data: "2026-11-22" }), novo({ data: "" })]);
+  assert.equal(dias[5], 1);
+  assert.equal(dias[0], 1);
+  assert.equal(dias.reduce((s, v) => s + v, 0), 2);
+});
+
+test("calendário começa na segunda e fecha semanas completas", () => {
+  const dias = diasDoCalendario("2026-12"); // 01/12/2026 é terça
+  assert.equal(dias[0], "2026-11-30");
+  assert.equal(dias.length % 7, 0);
+  assert.ok(dias.includes("2026-12-31"));
+  assert.equal(mesSeguinte("2026-12"), "2027-01");
+});
+
+test("resumo e validação de clientes", () => {
+  const lista = [novo({ id: "1", data: "2026-11-10", status: "concluido" }), novo({ id: "2", data: "2026-11-25" }), novo({ id: "3", cliente: "Outro" })];
+  assert.deepEqual(resumoCliente(lista, "Cliente A"), { total: 2, abertos: 1, ultimo: "2026-11-25" });
+  const clientes = [{ id: "c1", nome: "Frota Gama" }];
+  assert.equal(validarCliente({ nome: "frota gama" }, clientes).valido, false);
+  assert.equal(validarCliente({ id: "c1", nome: "Frota Gama" }, clientes).valido, true);
+  assert.equal(validarCliente({ nome: "Novo", email: "sem-arroba" }).erros.length, 1);
+  assert.equal(validarCliente({ nome: "Novo", telefone: "123" }).erros.length, 1);
+  assert.equal(formatarTelefone("41991557582"), "(41) 99155-7582");
 });
