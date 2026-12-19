@@ -565,7 +565,7 @@ kbd {
   padding: 14px;
   border-bottom: 1px solid var(--borda);
 }
-select, input:not([type]), input[type="text"], input[type="number"], input[type="date"], input[type="time"], textarea {
+select, input:not([type]), input[type="text"], input[type="number"], input[type="date"], input[type="time"], input[type="tel"], input[type="email"], textarea {
   height: 36px;
   padding: 0 10px;
   border: 1px solid var(--borda);
@@ -696,7 +696,8 @@ tr.atrasado td:first-child { box-shadow: inset 3px 0 0 var(--vermelho); }
 }
 form.card { display: flex; flex-direction: column; gap: 14px; }
 form.card > h2 { margin: 0; }
-label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--texto-2); }
+label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--texto-2); min-width: 0; }
+label > input, label > select, label > textarea { width: 100%; min-width: 0; }
 .linha-botoes { display: flex; gap: 8px; justify-content: flex-end; }
 .ocup { display: flex; align-items: center; gap: 10px; min-width: 150px; }
 .ocup .trilho { flex: 1; }
@@ -778,6 +779,137 @@ dialog footer {
 }
 .toast::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
 
+
+/* ---------- Avisos (sino) ---------- */
+
+.btn-icone { position: relative; }
+.ponto-aviso {
+  position: absolute; top: 1px; right: 0;
+  min-width: 14px; height: 14px; padding: 0 3px;
+  border-radius: 999px;
+  background: var(--vermelho); color: #fff;
+  font-size: 9px; font-weight: 700; line-height: 14px; text-align: center;
+  border: 2px solid var(--painel);
+  box-sizing: content-box;
+}
+.dropdown-menu.avisos { width: 340px; padding: 10px; }
+.avisos-titulo { font-weight: 600; font-size: 13px; padding: 2px 4px 10px; }
+.alertas.compacto li { font-size: 12.5px; padding: 8px 10px 8px 28px; cursor: pointer; }
+.alertas.compacto li:hover { border-color: var(--borda-forte); }
+.alertas.compacto li.ok { cursor: default; }
+
+/* ---------- Seleção em lote ---------- */
+
+.col-check { width: 44px; padding-right: 0 !important; }
+.col-check input, td.col-check input { width: 16px; height: 16px; accent-color: var(--azul); cursor: pointer; box-shadow: none; }
+tr.selecionado td { background: var(--primaria-leve); }
+.lote {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--borda);
+  background: var(--primaria-leve);
+  font-size: 13px;
+}
+.lote strong { margin-right: 6px; }
+.lote select { height: 30px; font-size: 13px; }
+.lote .btn-icone { margin-left: auto; width: 30px; height: 30px; }
+.btn.perigo-texto { color: var(--vermelho); }
+
+/* ---------- Agenda ---------- */
+
+.nav-mes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn-icone.borda { border: 1px solid var(--borda); background: var(--card); box-shadow: var(--sombra); width: 36px; height: 36px; }
+
+.calendario {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.cal-semana {
+  padding: 10px 12px;
+  font-size: 12px; font-weight: 500; color: var(--suave);
+  text-transform: uppercase; letter-spacing: .06em;
+  border-bottom: 1px solid var(--borda);
+  background: var(--muted-2);
+}
+.cal-dia {
+  min-height: 118px;
+  padding: 8px;
+  border-right: 1px solid var(--borda);
+  border-bottom: 1px solid var(--borda);
+  display: flex; flex-direction: column; gap: 4px;
+  cursor: pointer;
+  transition: background .1s;
+  min-width: 0;
+}
+.cal-dia:nth-child(7n) { border-right: 0; }
+.cal-dia:hover { background: var(--muted-2); }
+.cal-dia.fora { background: repeating-linear-gradient(-45deg, transparent 0 6px, var(--muted-2) 6px 7px); }
+.cal-dia.fora .cal-num { color: var(--cinza); }
+.cal-num {
+  font-size: 12px; font-weight: 600; color: var(--texto-2);
+  width: 24px; height: 24px; display: grid; place-items: center;
+  margin-bottom: 2px;
+}
+.cal-dia.hoje .cal-num { background: var(--azul); color: #fff; border-radius: 6px; }
+.cal-item {
+  display: flex; align-items: center; gap: 6px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--c) 10%, var(--card));
+  border-left: 3px solid var(--c);
+  color: var(--texto);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  border-top: 0; border-right: 0; border-bottom: 0;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+.cal-item:hover { background: color-mix(in srgb, var(--c) 18%, var(--card)); }
+.cal-item b { font-weight: 600; font-variant-numeric: tabular-nums; flex: none; }
+.cal-item span { overflow: hidden; text-overflow: ellipsis; }
+.cal-mais { font-size: 12px; color: var(--suave); padding: 0 6px; }
+
+/* ---------- Clientes e relatórios ---------- */
+
+.dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mensagens.sem-margem { padding: 0; }
+.mensagens.sem-margem:not(:empty) { padding-bottom: 0; }
+td .contato small { display: block; color: var(--suave); font-size: 12px; }
+.card-topo.pad { padding: 18px 20px 14px; border-bottom: 1px solid var(--borda); }
+.num { font-variant-numeric: tabular-nums; }
+
+.semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; align-items: end; height: 190px; padding-top: 6px; }
+.semana div { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; font-size: 12px; color: var(--suave); }
+.semana i {
+  width: 100%; max-width: 40px;
+  background: linear-gradient(to top, var(--azul), color-mix(in srgb, var(--azul) 55%, var(--card)));
+  border-radius: 4px 4px 0 0;
+  min-height: 2px;
+}
+.semana b { color: var(--texto); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- Detalhe: anotações ---------- */
+
+.nota { display: flex; gap: 8px; margin-top: 8px; }
+.nota input { flex: 1; min-width: 0; }
+
+@media (max-width: 900px) {
+  .cal-dia { min-height: 86px; padding: 5px; }
+  .cal-item span { display: none; }
+  .dropdown-menu.avisos { width: min(340px, calc(100vw - 24px)); right: -40px; }
+}
+@media (max-width: 600px) {
+  .cal-semana { padding: 8px 4px; text-align: center; font-size: 11px; letter-spacing: 0; }
+  .cal-dia { min-height: 64px; gap: 3px; }
+  .cal-item { padding: 0; height: 6px; border-left: 0; background: var(--c); border-radius: 3px; }
+  .cal-item b { display: none; }
+  .cal-mais { font-size: 11px; padding: 0; }
+  .dupla { grid-template-columns: 1fr; }
+  .lote .btn-icone { margin-left: 0; }
+  .semana { gap: 4px; }
+}
+
 /* ---------- Responsivo ---------- */
 
 @media (max-width: 1100px) {
@@ -842,3 +974,6 @@ dialog footer {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+#alertas li[data-rota-alerta] { cursor: pointer; transition: border-color .12s; }
+#alertas li[data-rota-alerta]:hover { border-color: var(--borda-forte); }
