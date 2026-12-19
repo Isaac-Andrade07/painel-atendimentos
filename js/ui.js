@@ -99,7 +99,7 @@ export function renderContador(estado) {
  * Cartão de indicador.
  * textos: [quando melhora, quando piora, quando fica igual]
  */
-function cartaoKpi(rotulo, valor, { anterior, formato = v => v, inverso = false, textos = [], descricao = "", pilula } = {}) {
+function cartaoKpi(rotulo, valor, { anterior, formato = v => v, inverso = false, textos = [], pilula } = {}) {
   let selo = "";
   let linha = "";
   if (anterior !== undefined) {
@@ -119,7 +119,6 @@ function cartaoKpi(rotulo, valor, { anterior, formato = v => v, inverso = false,
     <span class="kpi-rotulo">${esc(rotulo)}</span>
     <div class="kpi-topo"><strong class="kpi-valor">${esc(formato(valor))}</strong>${selo}</div>
     ${linha}
-    <p class="kpi-desc">${esc(descricao)}</p>
   </div>`;
 }
 
@@ -132,30 +131,25 @@ export function renderDashboard(estado, mes, periodo = "mes") {
   $("kpis").innerHTML = [
     cartaoKpi("Recebidos no mês", k.total, {
       anterior: ka.total,
-      textos: ["Mais demanda que no mês passado", "Menos demanda que no mês passado"],
-      descricao: "Atendimentos com data neste mês"
+      textos: ["Mais demanda que no mês passado", "Menos demanda que no mês passado"]
     }),
     cartaoKpi("Em aberto", k.abertos, {
       pilula: k.slaEstourados
         ? { texto: `${k.slaEstourados} estourado(s)`, classe: "desce" }
         : { texto: "SLA em dia", classe: "sobe" },
-      textos: [k.abertos ? "Aguardando conclusão" : "Nada pendente"],
-      descricao: "Falta agendar, agendados e em andamento"
+      textos: [k.abertos ? "Aguardando conclusão" : "Nada pendente"]
     }),
     cartaoKpi("Taxa de conclusão", k.taxaConclusao, {
       anterior: ka.taxaConclusao, formato: pct,
-      textos: ["Ritmo de conclusão subiu", "Ritmo de conclusão caiu"],
-      descricao: "Concluídos sobre os não cancelados"
+      textos: ["Ritmo de conclusão subiu", "Ritmo de conclusão caiu"]
     }),
     cartaoKpi("Concluídos no SLA", k.percentualSla, {
       anterior: ka.percentualSla, formato: pct,
-      textos: ["Mais entregas dentro do prazo", "Menos entregas dentro do prazo"],
-      descricao: "Finalizados antes do prazo da prioridade"
+      textos: ["Mais entregas dentro do prazo", "Menos entregas dentro do prazo"]
     }),
     cartaoKpi("Tempo médio de conclusão", k.tempoMedioHoras, {
       anterior: ka.tempoMedioHoras, inverso: true, formato: h => `${h.toFixed(1)} h`,
-      textos: ["Conclusões mais rápidas", "Conclusões mais lentas"],
-      descricao: "Da abertura até a conclusão"
+      textos: ["Conclusões mais rápidas", "Conclusões mais lentas"]
     })
   ].join("");
 
@@ -486,7 +480,7 @@ export function renderDetalhe(a, equipes) {
         ${proximos.map(s => `<button class="btn mini" data-mudar="${s}"><span class="badge" style="--c:${COR_STATUS[s]};border:0;padding:0;height:auto;background:none">${STATUS[s]}</span></button>`).join("")}
       </div></div>` : ""}
       <form class="nota" id="formNota">
-        <input name="nota" maxlength="500" placeholder="Escreva uma anotação para o histórico" aria-label="Nova anotação">
+        <input name="nota" maxlength="500" placeholder="Nova anotação" aria-label="Nova anotação">
         <button class="btn" type="submit">Anotar</button>
       </form>
       <div>
