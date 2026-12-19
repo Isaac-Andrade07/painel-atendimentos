@@ -149,7 +149,6 @@
           <div class="cabecalho">
             <div>
               <h1>Visão do mês</h1>
-              <p class="sub">Indicadores de atendimento, SLA e ocupação das equipes</p>
             </div>
             <label class="campo-mes">
               <svg><use href="#i-calendario"/></svg>
@@ -163,7 +162,7 @@
             <div class="card-topo">
               <div>
                 <h2>Atendimentos por dia</h2>
-                <p class="sub" id="subGrafico">Agendados e concluídos no mês</p>
+                <p class="sub" id="subGrafico"></p>
               </div>
               <div class="segmentos" role="group" aria-label="Período do gráfico" id="periodo">
                 <button data-periodo="mes" class="ativo">Mês inteiro</button>
@@ -209,7 +208,6 @@
           <div class="cabecalho">
             <div>
               <h1>Atendimentos</h1>
-              <p class="sub">Clique em uma linha para ver detalhes, histórico e mudar o status</p>
             </div>
           </div>
           <div class="card sem-padding">
@@ -257,7 +255,6 @@
           <div class="cabecalho">
             <div>
               <h1>Quadro</h1>
-              <p class="sub">Arraste os cartões entre as colunas para mudar o status</p>
             </div>
           </div>
           <div class="kanban" id="kanban"></div>
@@ -268,7 +265,6 @@
           <div class="cabecalho">
             <div>
               <h1 id="tituloAgenda">Agenda</h1>
-              <p class="sub">Clique em um dia vazio para agendar ou em um atendimento para ver os detalhes</p>
             </div>
             <div class="nav-mes">
               <button class="btn-icone borda" id="agendaAnterior" aria-label="Mês anterior"><svg><use href="#i-esq"/></svg></button>
@@ -286,7 +282,6 @@
           <div class="cabecalho">
             <div>
               <h1>Clientes</h1>
-              <p class="sub">Cadastro de clientes com contato e histórico de atendimentos</p>
             </div>
           </div>
           <div class="grade-equipes">
@@ -329,7 +324,7 @@
           <div class="cabecalho">
             <div>
               <h1>Relatórios</h1>
-              <p class="sub" id="subRelatorio">Desempenho do mês por equipe, prioridade e serviço</p>
+              <p class="sub" id="subRelatorio"></p>
             </div>
             <div class="nav-mes">
               <label class="campo-mes">
@@ -340,7 +335,7 @@
             </div>
           </div>
           <article class="card sem-padding">
-            <div class="card-topo pad"><div><h2>Desempenho por equipe</h2><p class="sub">Atendimentos do mês, conclusões e cumprimento do SLA</p></div></div>
+            <div class="card-topo pad"><h2>Desempenho por equipe</h2></div>
             <div class="tabela-wrap">
               <table>
                 <thead><tr><th>Equipe</th><th>Atendimentos</th><th>Concluídos</th><th>No SLA</th><th>Tempo médio</th></tr></thead>
@@ -373,7 +368,6 @@
           <div class="cabecalho">
             <div>
               <h1>Equipes</h1>
-              <p class="sub">Capacidade diária e ocupação de cada equipe</p>
             </div>
           </div>
           <div class="grade-equipes">
