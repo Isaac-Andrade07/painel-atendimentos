@@ -40,6 +40,12 @@
       <symbol id="i-sobe" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
       <symbol id="i-desce" viewBox="0 0 24 24"><path d="M3 7l6 6 4-4 8 8M15 17h6v-6"/></symbol>
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+      <symbol id="i-cliente" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></symbol>
+      <symbol id="i-relatorio" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+      <symbol id="i-sino" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0"/></symbol>
+      <symbol id="i-copia" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+      <symbol id="i-esq" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+      <symbol id="i-dir" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
       <symbol id="i-calendario" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
     </defs>
   </svg>
@@ -62,12 +68,19 @@
         </button>
       </div>
 
-      <nav class="grupo" aria-label="Seções">
-        <p class="grupo-titulo">Painéis</p>
+      <nav class="grupo" aria-label="Operação">
+        <p class="grupo-titulo">Operação</p>
         <a href="#/dashboard" data-rota="dashboard"><svg><use href="#i-dash"/></svg><span>Dashboard</span></a>
         <a href="#/atendimentos" data-rota="atendimentos"><svg><use href="#i-lista"/></svg><span>Atendimentos</span><b class="contador" id="contAbertos"></b></a>
+        <a href="#/agenda" data-rota="agenda"><svg><use href="#i-calendario"/></svg><span>Agenda</span></a>
         <a href="#/quadro" data-rota="quadro"><svg><use href="#i-quadro"/></svg><span>Quadro</span></a>
+      </nav>
+
+      <nav class="grupo" aria-label="Cadastros e análises">
+        <p class="grupo-titulo">Gestão</p>
+        <a href="#/clientes" data-rota="clientes"><svg><use href="#i-cliente"/></svg><span>Clientes</span></a>
         <a href="#/equipes" data-rota="equipes"><svg><use href="#i-equipe"/></svg><span>Equipes</span></a>
+        <a href="#/relatorios" data-rota="relatorios"><svg><use href="#i-relatorio"/></svg><span>Relatórios</span></a>
       </nav>
 
       <div class="grupo" id="menuDados">
@@ -102,6 +115,15 @@
           <kbd>/</kbd>
         </label>
         <div class="topo-acoes">
+          <div class="dropdown">
+            <button class="btn-icone" id="btnAvisos" aria-haspopup="true" aria-expanded="false" aria-label="Pontos de atenção" title="Pontos de atenção">
+              <svg><use href="#i-sino"/></svg><b class="ponto-aviso" id="qtdAvisos" hidden></b>
+            </button>
+            <div class="dropdown-menu avisos" id="menuAvisos" hidden>
+              <p class="avisos-titulo">Pontos de atenção</p>
+              <ul class="alertas compacto" id="listaAvisos"></ul>
+            </div>
+          </div>
           <div class="dropdown">
             <button class="btn-icone" id="btnMais" aria-haspopup="true" aria-expanded="false" aria-label="Mais opções" title="Mais opções">
               <svg><use href="#i-pontos"/></svg>
@@ -200,10 +222,18 @@
               <select id="fPrioridade" aria-label="Prioridade"><option value="">Todas as prioridades</option></select>
               <select id="fEquipe" aria-label="Equipe"><option value="">Todas as equipes</option></select>
             </div>
+            <div class="lote" id="barraLote" hidden>
+              <strong id="qtdLote"></strong>
+              <select id="loteEquipe" aria-label="Equipe para os selecionados"></select>
+              <button class="btn mini" id="btnLoteEquipe">Atribuir equipe</button>
+              <button class="btn mini perigo-texto" id="btnLoteExcluir">Excluir selecionados</button>
+              <button class="btn-icone" id="btnLoteLimpar" aria-label="Limpar seleção" title="Limpar seleção"><svg><use href="#i-x"/></svg></button>
+            </div>
             <div class="tabela-wrap">
               <table>
                 <thead>
                   <tr>
+                    <th class="col-check"><input type="checkbox" id="checkTodos" aria-label="Selecionar todos da página"></th>
                     <th data-campo="protocolo">Protocolo</th>
                     <th data-campo="data">Data</th>
                     <th data-campo="cliente">Cliente</th>
@@ -231,6 +261,111 @@
             </div>
           </div>
           <div class="kanban" id="kanban"></div>
+        </section>
+
+        <!-- AGENDA -->
+        <section data-view="agenda" hidden>
+          <div class="cabecalho">
+            <div>
+              <h1 id="tituloAgenda">Agenda</h1>
+              <p class="sub">Clique em um dia vazio para agendar ou em um atendimento para ver os detalhes</p>
+            </div>
+            <div class="nav-mes">
+              <button class="btn-icone borda" id="agendaAnterior" aria-label="Mês anterior"><svg><use href="#i-esq"/></svg></button>
+              <button class="btn" id="agendaHoje">Hoje</button>
+              <button class="btn-icone borda" id="agendaProximo" aria-label="Próximo mês"><svg><use href="#i-dir"/></svg></button>
+            </div>
+          </div>
+          <div class="card sem-padding">
+            <div class="calendario" id="calendario"></div>
+          </div>
+        </section>
+
+        <!-- CLIENTES -->
+        <section data-view="clientes" hidden>
+          <div class="cabecalho">
+            <div>
+              <h1>Clientes</h1>
+              <p class="sub">Cadastro de clientes com contato e histórico de atendimentos</p>
+            </div>
+          </div>
+          <div class="grade-equipes">
+            <form class="card" id="formCliente" novalidate>
+              <h2 id="tituloFormCliente">Novo cliente</h2>
+              <input type="hidden" name="id">
+              <label>Nome<input name="nome" maxlength="60" required></label>
+              <label>Responsável<input name="contato" maxlength="60"></label>
+              <div class="dupla">
+                <label>Telefone<input name="telefone" type="tel" maxlength="16" placeholder="(41) 99999-9999"></label>
+                <label>Cidade<input name="cidade" maxlength="40"></label>
+              </div>
+              <label>E-mail<input name="email" type="email" maxlength="80"></label>
+              <label>Observações<textarea name="observacoes" rows="2" maxlength="300"></textarea></label>
+              <ul class="mensagens sem-margem" id="mensagensCliente"></ul>
+              <div class="linha-botoes">
+                <button class="btn sec" type="reset">Cancelar</button>
+                <button class="btn primario" type="submit">Salvar</button>
+              </div>
+            </form>
+            <div class="card sem-padding">
+              <div class="filtros">
+                <label class="busca pequena">
+                  <svg><use href="#i-busca"/></svg>
+                  <input type="search" id="buscaCliente" placeholder="Buscar cliente, responsável ou cidade" aria-label="Buscar cliente">
+                </label>
+              </div>
+              <div class="tabela-wrap">
+                <table>
+                  <thead><tr><th>Cliente</th><th>Contato</th><th>Atendimentos</th><th>Último</th><th></th></tr></thead>
+                  <tbody id="tabelaClientes"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RELATÓRIOS -->
+        <section data-view="relatorios" hidden>
+          <div class="cabecalho">
+            <div>
+              <h1>Relatórios</h1>
+              <p class="sub" id="subRelatorio">Desempenho do mês por equipe, prioridade e serviço</p>
+            </div>
+            <div class="nav-mes">
+              <label class="campo-mes">
+                <svg><use href="#i-calendario"/></svg>
+                <input type="month" id="mesRelatorio" aria-label="Mês do relatório">
+              </label>
+              <button class="btn" id="btnRelatorioCsv"><svg><use href="#i-baixar"/></svg>Exportar</button>
+            </div>
+          </div>
+          <article class="card sem-padding">
+            <div class="card-topo pad"><div><h2>Desempenho por equipe</h2><p class="sub">Atendimentos do mês, conclusões e cumprimento do SLA</p></div></div>
+            <div class="tabela-wrap">
+              <table>
+                <thead><tr><th>Equipe</th><th>Atendimentos</th><th>Concluídos</th><th>No SLA</th><th>Tempo médio</th></tr></thead>
+                <tbody id="tabelaDesempenho"></tbody>
+              </table>
+            </div>
+          </article>
+          <div class="grade-dash">
+            <article class="card">
+              <h2>SLA cumprido por prioridade</h2>
+              <div id="slaPrioridade"></div>
+            </article>
+            <article class="card">
+              <h2>Atendimentos por serviço</h2>
+              <div id="porServico"></div>
+            </article>
+            <article class="card">
+              <h2>Atendimentos por dia da semana</h2>
+              <div class="semana" id="porSemana"></div>
+            </article>
+            <article class="card">
+              <h2>Clientes que mais demandaram</h2>
+              <div id="rankRelatorio"></div>
+            </article>
+          </div>
         </section>
 
         <!-- EQUIPES -->
